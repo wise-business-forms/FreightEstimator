@@ -1,0 +1,30 @@
+@* PROTOTYPE partial: stand-in stacked chart of quotes per hour by source. Model: chart height in px. *@
+@model int
+@{
+    var sources = new[] { ("Plant page", "#3b82f6"), ("Quote API", "#10b981"), ("CostPlus", "#f59e0b") };
+    int[][] hours =
+    {
+        new[] { 20, 15, 5 }, new[] { 30, 25, 10 }, new[] { 40, 35, 15 }, new[] { 55, 45, 20 },
+        new[] { 70, 50, 30 }, new[] { 65, 50, 25 }, new[] { 50, 40, 20 }, new[] { 45, 35, 15 },
+        new[] { 60, 45, 25 }, new[] { 75, 55, 30 }, new[] { 55, 45, 20 }, new[] { 35, 30, 15 }
+    };
+    int max = hours.Max(h => h.Sum());
+}
+<strong>Quotes per hour by source (last 12 h)</strong>
+<div style="margin: 6px 0 10px;" class="small">
+    @foreach (var s in sources)
+    {
+        <span style="margin-right: 14px;"><span style="display: inline-block; width: 10px; height: 10px; background: @s.Item2;"></span> @s.Item1</span>
+    }
+</div>
+<div style="display: flex; align-items: flex-end; height: @(Model)px; gap: 6px;">
+    @foreach (int[] h in hours)
+    {
+        <div style="flex: 1; height: @(h.Sum() * 100 / max)%; display: flex; flex-direction: column-reverse;" title="@h.Sum() quotes: @string.Join(", ", h.Select((n, i) => sources[i].Item1 + " " + n))">
+            @for (int i = 0; i < h.Length; i++)
+            {
+                <div style="background: @sources[i].Item2; height: @(h[i] * 100 / h.Sum())%;"></div>
+            }
+        </div>
+    }
+</div>

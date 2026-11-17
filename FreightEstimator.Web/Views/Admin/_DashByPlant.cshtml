@@ -1,0 +1,12 @@
+@* PROTOTYPE partial: stand-in quotes by plant, as horizontal bars. *@
+<strong>Quotes today by plant</strong>
+<div style="margin-top: 10px;">
+    @foreach (var p in new[] { ("ALP", 420), ("CHI", 310), ("DAL", 250), ("ATL", 180), ("DEN", 124) })
+    {
+        <div class="small" style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+            <span style="width: 32px;">@p.Item1</span>
+            <span style="background: #3b82f6; height: 12px; width: @(p.Item2 * 100 / 420)%;"></span>
+            <span class="text-muted">@p.Item2</span>
+        </div>
+    }
+</div>

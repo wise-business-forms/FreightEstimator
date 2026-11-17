@@ -3,6 +3,7 @@ using System.Linq;
 using AuthenticationServer.Admin;
 using AuthenticationServer.CostPlus;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AuthenticationServer.Controllers
@@ -11,6 +12,14 @@ namespace AuthenticationServer.Controllers
     [AdminOnly]
     public class AdminController : Controller
     {
+        public ActionResult Index() => View();   // PROTOTYPE dashboard: stand-in numbers only
+
+        public ActionResult Quotes() => View();   // PROTOTYPE: stand-in rows
+
+        public ActionResult Settings() => View();   // PROTOTYPE: empty placeholder
+
+        public ActionResult Users() => View(HttpContext.RequestServices.GetRequiredService<IConfiguration>().GetSection("Admin:AllowedUsers").Get<string[]>() ?? new string[0]);
+
         public ActionResult PollerMonitor() => View();
 
         /// <summary>
