@@ -1,0 +1,23 @@
+@model System.Collections.Generic.IEnumerable<string>
+@{
+    ViewBag.Title = "Admin Users";
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+}
+<div class="container">
+    <p class="text-muted">Read-only. These are the Windows accounts named in the <code>Admin:AllowedUsers</code> setting. Change them in configuration and restart.</p>
+    <div class="tile">
+        <table class="table table-condensed" style="margin: 0;">
+            <thead><tr><th>Windows account</th></tr></thead>
+            <tbody>
+                @foreach (string user in Model)
+                {
+                    <tr><td>@user</td></tr>
+                }
+                @if (!Model.Any())
+                {
+                    <tr><td class="text-muted">None named. Production denies everyone.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

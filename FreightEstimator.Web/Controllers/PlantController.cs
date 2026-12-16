@@ -15,6 +15,8 @@ using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -123,6 +125,14 @@ namespace AuthenticationServer.Controllers
             if (stopoffCharge) model.stopoff_charge = true;
             if (notifyBeforeDelivery) model.notify_before_delivery = true;
 
+            // Recent Quotes: a development-only panel (docs/glossary.md). Production never queries it; it is also hidden by the view.
+            var env = HttpContext?.RequestServices.GetService(typeof(Microsoft.AspNetCore.Hosting.IWebHostEnvironment)) as Microsoft.AspNetCore.Hosting.IWebHostEnvironment;
+            if (env != null && env.IsDevelopment())
+            {
+                try { ViewBag.RecentQuotes = RecentQuotes.ForPlant(model.PlantId); }
+                catch (Exception) { ViewBag.RecentQuotes = null; }   // a dev aid must never break the page
+            }
+
             return View(model);
         }
 
@@ -149,6 +159,7 @@ namespace AuthenticationServer.Controllers
         {
             shipment.Plant = new Plant(shipment.PlantId);
             shipment.QuoteId = Guid.NewGuid();
+            QuoteLog.RecordPlantPage(shipment);   // Track the WAFE Quote; logging only, never fails the page.
 
             string environmentName = Environment.GetEnvironmentVariable("ASPNET_ENVIRONMENT");
             if (string.IsNullOrEmpty(environmentName))
@@ -451,7 +462,7 @@ namespace AuthenticationServer.Controllers
             // MORE INFORMATION
             ViewBag.PlantRates = Plant.Charges(shipment.PlantId);
 
-            Log.LogRequest_Rate(rateResponse);
+            Log.LogUpsRateRequest(rateResponse);
 
             
 

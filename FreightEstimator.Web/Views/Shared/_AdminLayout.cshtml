@@ -1,0 +1,59 @@
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Env
+@{
+    string action = (string)ViewContext.RouteData.Values["action"];
+    string Active(params string[] names) => names.Contains(action, StringComparer.OrdinalIgnoreCase) ? "active" : "";
+}
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>@ViewBag.Title - WAFE Admin</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" rel="stylesheet">
+    <link href="~/Content/bootstrap.css" rel="stylesheet" />
+    <link href="~/Content/Site.css" rel="stylesheet" />
+    <style>
+        /* PROTOTYPE admin shell: fixed left nav, scrolling content. */
+        .admin-side { position: fixed; top: 0; bottom: 0; left: 0; width: 220px; background: #1f2a37; color: #cbd5e1; overflow-y: auto; }
+        .admin-side .brand { display: block; padding: 16px 20px; font-size: 16px; font-weight: bold; color: #fff; text-decoration: none; border-bottom: 1px solid #374151; }
+        .admin-side .section { padding: 14px 20px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #94a3b8; }
+        .admin-side a.item { display: block; padding: 9px 20px; color: #cbd5e1; text-decoration: none; border-left: 3px solid transparent; }
+        .admin-side a.item:hover { background: #2b3746; color: #fff; }
+        .admin-side a.item.active { background: #2b3746; color: #fff; border-left-color: #3b82f6; }
+        .admin-side a.item i { width: 20px; text-align: center; margin-right: 6px; }
+        .admin-top { margin-left: 220px; height: 50px; background: #fff; border-bottom: 1px solid #ddd; padding: 14px 24px; }
+        .admin-main { margin-left: 220px; padding: 24px; background: #f3f4f6; min-height: calc(100vh - 50px); }
+        .admin-main .container { width: auto; max-width: none; padding: 0; margin: 0; }
+        .tile { background: #fff; border: 1px solid #e5e7eb; border-radius: 4px; padding: 16px; margin-bottom: 20px; }
+        .tile .label { color: #6b7280; font-size: 12px; text-transform: uppercase; }
+        .tile .value { font-size: 28px; font-weight: 600; }
+        .standin { display: inline-block; font-size: 10px; background: #fef3c7; color: #92400e; border-radius: 3px; padding: 1px 5px; vertical-align: middle; }
+    </style>
+</head>
+<body style="@(Env.IsDevelopment() ? "padding-top: 0;" : null)">
+    <nav class="admin-side">
+        <a class="brand" href="@Url.Action("Index", "Admin")"><i class="fa-solid fa-truck-fast"></i> WAFE Admin</a>
+        <div class="section">Overview</div>
+        <a class="item @Active("Index")" href="@Url.Action("Index", "Admin")"><i class="fa-solid fa-gauge"></i>Dashboard</a>
+        <div class="section">Operations</div>
+        <a class="item @Active("PollerMonitor")" href="@Url.Action("PollerMonitor", "Admin")"><i class="fa-solid fa-heart-pulse"></i>Poller Monitor</a>
+        <a class="item @Active("Quotes")" href="@Url.Action("Quotes", "Admin")"><i class="fa-solid fa-receipt"></i>Quote Activity</a>
+        <div class="section">Administration</div>
+        <a class="item @Active("Users")" href="@Url.Action("Users", "Admin")"><i class="fa-solid fa-users"></i>Admin Users</a>
+        <a class="item @Active("Settings")" href="@Url.Action("Settings", "Admin")"><i class="fa-solid fa-sliders"></i>Settings</a>
+        <div class="section">Site</div>
+        <a class="item" href="@Url.Action("Index", "Reports")"><i class="fa-solid fa-chart-column"></i>Reports</a>
+        <a class="item" href="@Url.Action("Index", "Home")"><i class="fa-solid fa-arrow-left"></i>Back to WAFE</a>
+    </nav>
+    <div class="admin-top clearfix">
+        <strong>@ViewBag.Title</strong>
+        <span class="pull-right text-muted"><i class="fa-solid fa-user"></i> @(User?.Identity?.Name ?? "(not signed in: Development)")</span>
+    </div>
+    <div class="admin-main">
+        @RenderBody()
+    </div>
+    <script src="~/Scripts/jquery-3.7.1.js"></script>
+    <script src="~/Scripts/bootstrap.js"></script>
+    @RenderSection("scripts", required: false)
+</body>
+</html>

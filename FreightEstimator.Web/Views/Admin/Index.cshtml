@@ -1,0 +1,29 @@
+@{
+    ViewBag.Title = "Dashboard";
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+
+    // Stand-in figures only (no real metrics yet): label, value, note, note colour class.
+    var kpis = new[]
+    {
+        ("Quotes today", "1,284", "▲ 6% vs. yesterday", "text-success"),
+        ("Avg. response time", "2.4 s", "▼ 0.3 s", "text-success"),
+        ("Error rate", "0.7%", "▲ 0.2 pts", "text-danger"),
+        ("Poller", "Healthy", "2 instances running", "text-success"),
+        ("Waiting queue", "3", "oldest 12 s", "text-muted"),
+        ("Active plants", "14", "of 16", "text-muted"),
+    };
+}
+
+<p class="text-muted"><span class="standin">STAND-IN DATA</span> The figures below are placeholders, not real metrics.</p>
+
+<div style="display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px;">
+    @foreach (var k in kpis)
+    {
+        <div class="tile" style="margin: 0;"><div class="label">@k.Item1</div><div class="value">@k.Item2</div><div class="small @k.Item4">@k.Item3</div></div>
+    }
+</div>
+<div style="display: grid; grid-template-columns: 3fr 1.3fr 1.3fr; gap: 16px; margin-top: 16px;">
+    <div class="tile" style="margin: 0;"><partial name="_DashChart" model="220" /></div>
+    <div class="tile" style="margin: 0;"><partial name="_DashByPlant" /></div>
+    <div class="tile" style="margin: 0;"><partial name="_DashActivity" /></div>
+</div>

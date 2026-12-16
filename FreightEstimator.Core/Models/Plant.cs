@@ -24,7 +24,7 @@ namespace AuthenticationServer.Models
 
         public Plant(string PlantCode)
         {
-            SqlConnection conn = new SqlConnection(Configuration.UpsRateSqlConnection);
+            SqlConnection conn = new SqlConnection(Configuration.FreightEstimatorSqlConnection);
             conn.Open();
 
             SqlCommand cmd = new SqlCommand();
@@ -55,7 +55,7 @@ namespace AuthenticationServer.Models
             List<Plant> plants = new List<Plant>();
             
 
-            SqlConnection conn = new SqlConnection(Configuration.UpsRateSqlConnection);
+            SqlConnection conn = new SqlConnection(Configuration.FreightEstimatorSqlConnection);
             conn.Open();
 
             SqlCommand cmd = new SqlCommand();
@@ -91,13 +91,13 @@ namespace AuthenticationServer.Models
         public static List<PlantCharges> Charges(string plantID)
         {
             List<PlantCharges> charges = new List<PlantCharges>();
-            SqlConnection conn = new SqlConnection(Configuration.UpsRateSqlConnection);
+            SqlConnection conn = new SqlConnection(Configuration.FreightEstimatorSqlConnection);
             conn.Open();
 
             SqlCommand cmd = new SqlCommand();
             cmd.Connection = conn;
             cmd.CommandType = CommandType.Text;
-            cmd.CommandText = "SELECT * FROM PlantCarrierCharges2017 WHERE PlantCode = '" + plantID + "'";
+            cmd.CommandText = "SELECT * FROM PlantCharges WHERE PlantCode = '" + plantID + "'";
 
             SqlDataReader drResults = cmd.ExecuteReader();
 

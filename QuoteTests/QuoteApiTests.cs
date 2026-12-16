@@ -1,7 +1,8 @@
 using System.Net;
 using System.Net.Http;
 using System.Text;
-using System.Web.Http;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
 using AuthenticationServer.Models.Services;
 using FreightEstimator.Tests.Fakes;
 using Newtonsoft.Json.Linq;
@@ -19,6 +20,7 @@ namespace FreightEstimator.QuoteTests
         private FakeCarrierHttp _carriers;
         private IDisposable _carrierScope;
         private HttpClient _client;
+        private WebApplicationFactory<Program> _factory;
 
         [SetUp]
         public void SetUp()
@@ -27,16 +29,17 @@ namespace FreightEstimator.QuoteTests
             _carriers = new FakeCarrierHttp();   // no responses set up: any carrier call throws
             _carrierScope = _carriers.Install();
 
-            var config = new HttpConfiguration();
-            AuthenticationServer.WebApiConfig.Register(config);
-            config.EnsureInitialized();
-            _client = new HttpClient(new HttpServer(config)) { BaseAddress = new Uri("http://localhost/") };
+            // The ASP.NET Core app (port stage 3, #30), hosted in memory: the same requests, the same assertions.
+            _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseEnvironment("Development"));
+            _client = _factory.CreateClient();
         }
 
         [TearDown]
         public void TearDown()
         {
             _client.Dispose();
+            _factory.Dispose();
+            AuthenticationServer.Models.Configuration.ConnectionStringSource = null;   // the app sets it at startup; a later test must not see a disposed host's
             _carrierScope.Dispose();
             _consumer.Dispose();
         }

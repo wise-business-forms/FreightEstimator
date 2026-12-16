@@ -10,9 +10,32 @@ namespace AuthenticationServer.Models.Services
 {
     public class Log
     {
-        public static void LogRequest_Rate(RateResponse request)
+        private static readonly System.Threading.AsyncLocal<bool> _writesSuppressed = new System.Threading.AsyncLocal<bool>();
+
+        /// <summary>
+        /// Until the returned scope is disposed, the request log (UpsRateRequestLog) and the Calculated Rate log
+        /// (QuoteServiceCalculation) write nothing on this thread / async flow. For the CostPlus shadow run (#36), which asks UPS
+        /// for a rate it compares but must leave nothing for reporting to see. Off by default: no live path uses it.
+        /// </summary>
+        public static IDisposable SuppressWrites()
         {
-            //SqlConnection connLog = new SqlConnection(Configuration.UpsRateSqlConnection);
+            bool previous = _writesSuppressed.Value;
+            _writesSuppressed.Value = true;
+            return new Restore(previous);
+        }
+
+        internal static bool WritesSuppressed => _writesSuppressed.Value;
+
+        private sealed class Restore : IDisposable
+        {
+            private readonly bool _previous;
+            public Restore(bool previous) { _previous = previous; }
+            public void Dispose() { _writesSuppressed.Value = _previous; }
+        }
+
+        public static void LogUpsRateRequest(RateResponse request)
+        {
+            //SqlConnection connLog = new SqlConnection(Configuration.FreightEstimatorSqlConnection);
             //connLog.Open();
 
             //SqlCommand cmdLog = new SqlCommand();
@@ -260,15 +283,16 @@ namespace AuthenticationServer.Models.Services
             //connLog.Close();
         }
 
-        public static void LogRequest_Rate(string username, string address, string city, string state, string zip, string country, string request, string response, string direction)
+        public static void LogUpsRateRequest(string username, string address, string city, string state, string zip, string country, string request, string response, string direction)
         {
-            SqlConnection connLog = new SqlConnection(Configuration.UpsRateSqlConnection);
+            if (WritesSuppressed) return;
+            SqlConnection connLog = new SqlConnection(Configuration.FreightEstimatorSqlConnection);
             connLog.Open();
 
             SqlCommand cmdLog = new SqlCommand();
             cmdLog.Connection = connLog;
             cmdLog.CommandType = CommandType.StoredProcedure;
-            cmdLog.CommandText = "LogRequest_Rate";
+            cmdLog.CommandText = "LogUpsRateRequest";
 
             SqlParameter pUserName = new SqlParameter("@UserName", SqlDbType.VarChar, 50);
             SqlParameter pTargetUrl = new SqlParameter("@TargetUrl", SqlDbType.VarChar, 200);
@@ -315,16 +339,16 @@ namespace AuthenticationServer.Models.Services
 
         /// <summary>
         /// Persists one service's Calculated Rate + markup breakdown for reporting. Additive only:
-        /// does not touch Requests_Rate/LogResultsLTL. Swallows failures deliberately, since a
+        /// does not touch UpsRateRequestLog/LogResultsLTL. Swallows failures deliberately, since a
         /// reporting write must never break the live quote flow.
         /// </summary>
         public static void LogQuoteServiceCalculation(QuoteServiceCalculation calculation)
         {
-            if (calculation == null) return;
+            if (calculation == null || WritesSuppressed) return;
 
             try
             {
-                using (var connLog = new SqlConnection(Configuration.UpsRateSqlConnection))
+                using (var connLog = new SqlConnection(Configuration.FreightEstimatorSqlConnection))
                 {
                     connLog.Open();
 

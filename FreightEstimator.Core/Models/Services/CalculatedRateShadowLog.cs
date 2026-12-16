@@ -16,11 +16,11 @@ namespace AuthenticationServer.Models.Services
     {
         public static void Record(CalculatedRateShadowComparison comparison)
         {
-            if (comparison == null) return;
+            if (comparison == null || Log.WritesSuppressed) return;
 
             try
             {
-                using (var connection = new SqlConnection(Configuration.UpsRateSqlConnection))
+                using (var connection = new SqlConnection(Configuration.FreightEstimatorSqlConnection))
                 {
                     connection.Open();
 

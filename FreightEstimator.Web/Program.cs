@@ -18,6 +18,25 @@ builder.Configuration.AddJsonFile(connectionStringsFile, optional: true, reloadO
 
 builder.Services.AddControllersWithViews();
 
+// The admin area (ADR 0006): open only to the users in Admin:AllowedUsers, identified by IIS Windows authentication. A
+// Development run skips the check, so it needs no authentication scheme (Kestrel has no Windows authentication here).
+builder.Services.AddSingleton<AuthenticationServer.Admin.AdminAccessPolicy>();
+if (!builder.Environment.IsDevelopment())
+    builder.Services.AddAuthentication(Microsoft.AspNetCore.Server.IIS.IISServerDefaults.AuthenticationScheme);
+
+// The CostPlus poller (ADR 0005): a background service in this app, off unless CostPlus:Poller:Enabled is true.
+builder.Services.AddSingleton<AuthenticationServer.CostPlus.CostPlusPollerHealth>();
+builder.Services.AddSingleton<AuthenticationServer.CostPlus.CostPlusHealthCheck>();
+builder.Services.AddSingleton<AuthenticationServer.CostPlus.IStallAlertSender, AuthenticationServer.CostPlus.SmtpStallAlertSender>();
+builder.Services.AddSingleton<AuthenticationServer.CostPlus.IPollerHeartbeatStore, AuthenticationServer.CostPlus.SqlPollerHeartbeatStore>();
+builder.Services.AddSingleton<AuthenticationServer.CostPlus.IPollerMonitorSource>(services =>
+    new AuthenticationServer.CostPlus.CachedPollerMonitorSource(   // what the Poller Monitor reads, kept 2 s (#49, #50)
+        new AuthenticationServer.CostPlus.SqlPollerMonitorSource(services.GetRequiredService<AuthenticationServer.CostPlus.IPollerHeartbeatStore>())));
+builder.Services.AddHostedService<AuthenticationServer.CostPlus.CostPlusPollerService>();
+builder.Services.AddHostedService<AuthenticationServer.CostPlus.CostPlusHeartbeatService>();   // the instance's heartbeat for the Poller Monitor (#50)
+builder.Services.AddHostedService<AuthenticationServer.CostPlus.CostPlusStallMonitor>();   // alerts on a stall (#35)
+builder.Services.AddHostedService<AuthenticationServer.CostPlus.CostPlusProbeService>();   // quiet-hours probe request (#35)
+
 WebApplication app = builder.Build();
 
 IConfiguration configuration = app.Configuration;
@@ -25,15 +44,11 @@ Configuration.ConnectionStringSource = name => configuration.GetConnectionString
 
 if (app.Environment.IsDevelopment())
 {
-    // A Development (Debug) run must be on SANDBOX. Whatever file or setting supplied the strings, refuse to start
-    // unless the UpsRate server is recognisably SANDBOX: its name contains "sandbox", or it is the one named in
-    // FREIGHTESTIMATOR_SANDBOX_SERVER (or QUOTETESTS_SANDBOX_SERVER, which the tests use).
-    string server = new System.Data.SqlClient.SqlConnectionStringBuilder(Configuration.UpsRateSqlConnection).DataSource;
-    string allowed = Environment.GetEnvironmentVariable("FREIGHTESTIMATOR_SANDBOX_SERVER") ?? Environment.GetEnvironmentVariable("QUOTETESTS_SANDBOX_SERVER");
-    bool sandbox = server.IndexOf("sandbox", StringComparison.OrdinalIgnoreCase) >= 0
-        || (!string.IsNullOrEmpty(allowed) && string.Equals(server, allowed, StringComparison.OrdinalIgnoreCase));
-    if (!sandbox)
-        throw new InvalidOperationException("Refusing to start in Development: the UpsRate server '" + server + "' is not recognisably SANDBOX. Name it so, or set FREIGHTESTIMATOR_SANDBOX_SERVER to its exact name.");
+    // A Development (Debug) run must be on the FreightEstimator database. Whatever file or setting supplied the strings,
+    // refuse to start unless the database is FreightEstimator. UpsRate is never allowed.
+    var connection = new System.Data.SqlClient.SqlConnectionStringBuilder(Configuration.FreightEstimatorSqlConnection);
+    if (!string.Equals(connection.InitialCatalog, "FreightEstimator", StringComparison.OrdinalIgnoreCase))
+        throw new InvalidOperationException("Refusing to start in Development: the database is '" + connection.InitialCatalog + "', not FreightEstimator. UpsRate is never a development target.");
 }
 else
 {
@@ -47,10 +62,14 @@ else
 
 app.UseStaticFiles();
 app.UseRouting();
+app.UseAuthentication();
 
 app.MapControllerRoute(
     name: "Default",
-    pattern: "{controller=Plant}/{action=Index}/{id?}");
+    pattern: "{controller=Home}/{action=Index}/{id?}");
+
+// Health of the CostPlus poller (#35): 503 past the stall thresholds, for a scheduled check or monitor to call.
+app.MapGet("/health/costplus-poller", AuthenticationServer.CostPlus.CostPlusHealthCheck.Handle);
 
 app.Run();
 

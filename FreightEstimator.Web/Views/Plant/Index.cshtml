@@ -1,7 +1,39 @@
 @model AuthenticationServer.Models.ShipmentView
     @using AuthenticationServer.Controllers
+@using AuthenticationServer.Models.Services
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Env
 @{
     ViewBag.Title = "Index";
+}
+
+@if (Env.IsDevelopment() && ViewBag.RecentQuotes is List<RecentQuote> recentQuotes)
+{
+    <style>
+        #recentQuotes { position: fixed; top: 80px; left: 0; bottom: 0; width: 280px; background: #f8f9fa; border-right: 1px solid #ddd; overflow-y: auto; z-index: 900; font-size: 12px; }
+        #recentQuotes.collapsed { width: 28px; overflow: hidden; }
+        #recentQuotes.collapsed .rq-body, #recentQuotes.collapsed .rq-title { display: none; }
+        #recentQuotes .rq-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px; font-weight: bold; background: #e9ecef; }
+        #recentQuotes .rq-item { padding: 6px 8px; border-bottom: 1px solid #e3e3e3; cursor: pointer; }
+        #recentQuotes .rq-item:hover { background: #fff3cd; }
+        #recentQuotes .rq-item.rq-off { color: #999; cursor: default; background: transparent; }
+        #recentQuotes .rq-badge { display: inline-block; padding: 0 5px; border-radius: 3px; background: #6c757d; color: #fff; font-size: 10px; margin-right: 4px; }
+    </style>
+    <div id="recentQuotes">
+        <div class="rq-head"><span class="rq-title">Recent Quotes (dev)</span><a href="#" id="rqToggle" title="Collapse or expand">&#9776;</a></div>
+        <div class="rq-body">
+            @if (recentQuotes.Count == 0)
+            {
+                <div class="rq-item rq-off">No quotes for @Model.PlantId yet.</div>
+            }
+            @foreach (RecentQuote rq in recentQuotes)
+            {
+                <div class="rq-item @(rq.Mappable ? "" : "rq-off")" data-fields="@(rq.Mappable ? Newtonsoft.Json.JsonConvert.SerializeObject(rq.Fields) : "")" title="@(rq.Mappable ? "Click to fill the form" : "This quote cannot be mapped to the form")">
+                    <div><span class="rq-badge">@rq.Consumer</span>@rq.When.ToString("MMM d HH:mm")</div>
+                    <div>@(rq.Mappable ? rq.Summary : "(request not readable as a form)")</div>
+                </div>
+            }
+        </div>
+    </div>
 }
 
 <div class="container shadow min-vh-100 py-2 content-panel">
@@ -203,9 +235,28 @@
             const ltlevent = document.getElementById('include_ltl_rate');
             ltlevent.addEventListener('change', function () { toggleLTLFields(); });
 
+
+            $('#rqToggle').on('click', function (e) { e.preventDefault(); $('#recentQuotes').toggleClass('collapsed'); });
+            $('#recentQuotes .rq-item[data-fields!=""]').on('click', function () {
+                var raw = $(this).attr('data-fields');
+                if (!raw) return;
+                fillFormFromQuote(JSON.parse(raw));
+            });
             const multiplerate = document.getElementById('include_multi_location_rate');
             multiplerate.addEventListener('change', function () { handleMultipleLocations() })
         });
+
+        // Recent Quotes: fill the form from a past Quote. Starts from the form's rendered defaults, so what the Quote lacks stays default; never submits.
+        function fillFormFromQuote(fields) {
+            var form = $('form[action$="/Plant/SubmitShipment"]')[0];
+            form.reset();
+            Object.keys(fields).forEach(function (name) {
+                var el = $(form).find('[name="' + name + '"]').not('[type=hidden]');
+                if (el.is(':checkbox')) el.prop('checked', fields[name] === 'true');
+                else el.val(fields[name]);
+            });
+            toggleLTLFields();
+        }
 
         function handleMultipleLocations() {
             var selectedValue = $("#include_multi_location_rate").val();
