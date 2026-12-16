@@ -34,13 +34,14 @@ BEGIN TRY
         EXEC sp_rename 'dbo.PK_Requests_Rate', 'PK_UpsRateRequestLog', 'OBJECT';
 
     -- These procedures name the table in their text, so recreate each from its own stored definition with the name swapped.
-    DECLARE @def NVARCHAR(MAX);
+    DECLARE @def NVARCHAR(MAX), @pos INT;
 
     SET @def = OBJECT_DEFINITION(OBJECT_ID('dbo.RecordRateRequestPlants'));
     IF @def LIKE N'%Requests_Rate%'
     BEGIN
         SET @def = REPLACE(@def, N'Requests_Rate', N'UpsRateRequestLog');
-        IF @def NOT LIKE N'%CREATE OR ALTER%' SET @def = STUFF(@def, CHARINDEX(N'CREATE', @def), LEN(N'CREATE'), N'CREATE OR ALTER');
+        SET @pos = PATINDEX(N'%' + NCHAR(10) + N'CREATE[ ' + NCHAR(9) + N']%', NCHAR(10) + @def);   -- the CREATE that starts a line (the header may have any spacing); a comment cannot match
+        IF @pos > 0 AND LTRIM(SUBSTRING(@def, @pos + 6, 10)) NOT LIKE N'OR%' SET @def = STUFF(@def, @pos, LEN(N'CREATE'), N'CREATE OR ALTER');
         EXEC (@def);
     END
 
@@ -48,7 +49,8 @@ BEGIN TRY
     IF @def LIKE N'%Requests_Rate%'
     BEGIN
         SET @def = REPLACE(@def, N'Requests_Rate', N'UpsRateRequestLog');
-        IF @def NOT LIKE N'%CREATE OR ALTER%' SET @def = STUFF(@def, CHARINDEX(N'CREATE', @def), LEN(N'CREATE'), N'CREATE OR ALTER');
+        SET @pos = PATINDEX(N'%' + NCHAR(10) + N'CREATE[ ' + NCHAR(9) + N']%', NCHAR(10) + @def);   -- the CREATE that starts a line (the header may have any spacing); a comment cannot match
+        IF @pos > 0 AND LTRIM(SUBSTRING(@def, @pos + 6, 10)) NOT LIKE N'OR%' SET @def = STUFF(@def, @pos, LEN(N'CREATE'), N'CREATE OR ALTER');
         EXEC (@def);
     END
 
@@ -57,11 +59,13 @@ BEGIN TRY
     BEGIN
         SET @def = OBJECT_DEFINITION(OBJECT_ID('dbo.LogRequest_Rate'));
         SET @def = REPLACE(REPLACE(@def, N'LogRequest_Rate', N'LogUpsRateRequest'), N'Requests_Rate', N'UpsRateRequestLog');
-        IF @def NOT LIKE N'%CREATE OR ALTER%' SET @def = STUFF(@def, CHARINDEX(N'CREATE', @def), LEN(N'CREATE'), N'CREATE OR ALTER');
+        SET @pos = PATINDEX(N'%' + NCHAR(10) + N'CREATE[ ' + NCHAR(9) + N']%', NCHAR(10) + @def);   -- the CREATE that starts a line (the header may have any spacing); a comment cannot match
+        IF @pos > 0 AND LTRIM(SUBSTRING(@def, @pos + 6, 10)) NOT LIKE N'OR%' SET @def = STUFF(@def, @pos, LEN(N'CREATE'), N'CREATE OR ALTER');
         EXEC (@def);
 
         DECLARE @grants NVARCHAR(MAX) = (
-            SELECT STRING_AGG(CAST('GRANT ' + p.permission_name + ' ON OBJECT::dbo.LogUpsRateRequest TO ' + QUOTENAME(dp.name) AS NVARCHAR(MAX)), '; ')
+            -- The catalog views' names have a different collation from this database's literals; pin every piece to one.
+            SELECT STRING_AGG(CAST(N'GRANT ' + CAST(p.permission_name AS NVARCHAR(128)) COLLATE DATABASE_DEFAULT + N' ON OBJECT::dbo.LogUpsRateRequest TO ' + QUOTENAME(CAST(dp.name AS NVARCHAR(128)) COLLATE DATABASE_DEFAULT) AS NVARCHAR(MAX)) COLLATE DATABASE_DEFAULT, N'; ')
             FROM sys.database_permissions p
             JOIN sys.database_principals dp ON dp.principal_id = p.grantee_principal_id
             WHERE p.major_id = OBJECT_ID('dbo.LogRequest_Rate') AND p.class = 1 AND p.state IN ('G', 'W'));
